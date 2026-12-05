@@ -12,3 +12,8 @@
     X-Robots-Tag = "noindex"
     X-Frame-Options = "DENY"
     Cache-Control = "no-store"
+
+[[redirects]]
+  from = "/admin"
+  to = "/admin/"
+  status = 301

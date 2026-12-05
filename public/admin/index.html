@@ -320,7 +320,7 @@ $('#dirInput').addEventListener('change', e => { uploadList([...e.target.files].
 
 /* ───────── Editor: cabecera, pestañas ───────── */
 function renderEditor() {
-  $('#bar').hidden = false; $('#curName').textContent = S.cur; $('#openPub').href = '/t/' + S.cur;
+  $('#bar').hidden = false; $('#curName').textContent = S.cur; $('#openPub').href = S.cur === 'index.html' ? '/' : '/' + S.cur;
   setText(S.text);
   const e = ext(S.cur), tabs = $('#tabs'), pic = BIN.includes(e);
   $('#saveBtn').hidden = pic; tabs.hidden = pic;
@@ -566,7 +566,7 @@ function visualHTML(box) {
   const isDoc = /<html[\s>]/i.test(S.text) || /<!doctype/i.test(S.text);
   const doc = new DOMParser().parseFromString(S.text, 'text/html');
   const out = () => isDoc ? (doc.doctype ? '<!DOCTYPE html>\n' : '') + doc.documentElement.outerHTML : doc.head.innerHTML + doc.body.innerHTML;
-  const ATTRS = ['alt', 'title', 'placeholder', 'href', 'src', 'content', 'aria-label', 'value', 'action'];
+  const ATTRS = ['alt', 'title', 'placeholder', 'href', 'src', 'poster', 'content', 'aria-label', 'value', 'action', 'style'];
   const SKIP = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE']);
   const NAMES = { H1: 'Título 1', H2: 'Título 2', H3: 'Título 3', H4: 'Título 4', H5: 'Título 5', H6: 'Título 6', P: 'Párrafo', A: 'Enlace', BUTTON: 'Botón', LI: 'Ítem', LABEL: 'Etiqueta', TITLE: 'Título de la pestaña', IMG: 'Imagen', TD: 'Celda', TH: 'Encabezado de columna', META: 'Metadato', LINK: 'Recurso vinculado', INPUT: 'Campo', OPTION: 'Opción', SPAN: 'Texto', STRONG: 'Texto en negrita', EM: 'Texto en cursiva', BLOCKQUOTE: 'Cita', FIGCAPTION: 'Pie de imagen' };
   const GROUP = 'header,nav,main,section,article,aside,footer,form,dialog';
@@ -582,6 +582,7 @@ function visualHTML(box) {
           if (a === 'value' && !['INPUT', 'OPTION', 'BUTTON'].includes(c.tagName)) continue;
           fields.push({ kind: 'attr', attr: a, el: c });
         }
+        if ((c.tagName === 'STYLE' || c.tagName === 'SCRIPT') && !c.hasAttribute('src')) fields.push({ kind: 'block', el: c });
         if (!SKIP.has(c.tagName)) walk(c);
       }
     }
@@ -589,11 +590,13 @@ function visualHTML(box) {
   const groups = new Map();
   for (const f of fields) {
     const inHead = doc.head.contains(f.el);
-    const g = inHead ? doc.head : (f.el.closest(GROUP) || doc.body);
+    const g = f.kind === 'block' ? 'INLINE' : (f.kind === 'attr' && f.attr === 'style') ? 'STYLEATTR' : inHead ? doc.head : (f.el.closest(GROUP) || doc.body);
     if (!groups.has(g)) groups.set(g, []);
     groups.get(g).push(f);
   }
   const gtitle = g => {
+    if (g === 'INLINE') return 'CSS y JavaScript incrustados';
+    if (g === 'STYLEATTR') return 'Estilos en línea (colores, fondos, tamaños)';
     if (g === doc.head) return 'Cabecera (título y metadatos)';
     const cls = (g.getAttribute('class') || '').split(/\s+/)[0];
     return (GNAMES[g.tagName] || g.tagName.toLowerCase()) + (g.id ? ' #' + g.id : cls ? ' .' + cls : '');
@@ -606,11 +609,18 @@ function visualHTML(box) {
       return s; })()
   );
   if (!fields.length) box.append(h('div', { class: 'empty' }, 'No se encontraron textos editables en este archivo.'));
-  for (const [g, list] of groups) {
+  const ordered = [...groups].sort((x, y) => (typeof x[0] === 'string') - (typeof y[0] === 'string'));
+  for (const [g, list] of ordered) {
     const grp = h('div', { class: 'group' }, h('h3', {}, gtitle(g), h('small', {}, list.length + ' campo(s)')));
     for (const f of list) {
       const tag = f.el.tagName;
       let label, val, onin, long = false;
+      if (f.kind === 'block') {
+        label = tag === 'STYLE' ? 'Bloque <style> (CSS)' : 'Bloque <script> (JavaScript)'; val = f.el.textContent; long = true;
+        onin = v => { f.el.textContent = v; setText(out()); };
+        const ta = textInput(val, onin, true); ta.rows = Math.min(14, Math.max(4, val.split('\n').length)); ta.style.fontFamily = 'var(--mono)'; ta.style.fontSize = '13px'; ta.spellcheck = false;
+        grp.append(h('div', { class: 'field', 'data-q': label }, h('label', {}, label), ta)); continue;
+      }
       if (f.kind === 'text') {
         const m = f.node.nodeValue.match(/^(\s*)([\s\S]*?)(\s*)$/); const lead = m[1], trail = m[3];
         label = NAMES[tag] || `<${tag.toLowerCase()}>`; val = m[2]; long = val.length > 80 || val.includes('\n');
@@ -618,6 +628,11 @@ function visualHTML(box) {
       } else {
         label = `${NAMES[tag] || '<' + tag.toLowerCase() + '>'} (${f.attr})`; val = f.el.getAttribute(f.attr);
         onin = v => { f.el.setAttribute(f.attr, v); setText(out()); };
+      }
+      if (f.kind === 'attr' && f.attr === 'style') {
+        const inp = textInput(val, onin, false); const um = val.match(/url\(\s*(['"]?)([^'")]+)\1\s*\)/i); let curUrl = um && isImg(um[2]) ? um[2] : null;
+        grp.append(h('div', { class: 'field', 'data-q': label }, h('label', {}, `Estilo de <${tag.toLowerCase()}>${f.el.id ? ' #' + f.el.id : f.el.className ? ' .' + String(f.el.className).split(' ')[0] : ''}`), inp,
+          curUrl ? h('div', { style: 'margin-top:8px' }, imageField(curUrl, nv => { const v = inp.value.split(curUrl).join(nv); curUrl = nv || curUrl; inp.value = v; onin(v); })) : null)); continue;
       }
       const picture = f.kind === 'attr' && ((f.attr === 'src' && ['IMG', 'SOURCE'].includes(tag)) || isImg(val));
       const fe = h('div', { class: 'field', 'data-q': label }, h('label', {}, label), picture ? imageField(val, onin) : textInput(val, onin, long));

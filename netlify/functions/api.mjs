@@ -164,30 +164,59 @@ async function readRepoTemplate() {
   throw new HttpError(404, "No se encontró la carpeta template en el deploy.");
 }
 
-/* ───────── Servidor público: /t/* ───────── */
+/* ───────── Servidor público: / y /t/* ───────── */
+const page = (title, body, status = 200) =>
+  new Response(
+    `<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title>` +
+      `<body style="font-family:system-ui,sans-serif;max-width:520px;margin:15vh auto;padding:0 20px;color:#15202b">${body}</body></html>`,
+    { status, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } }
+  );
+
 async function servePublic(pathname) {
-  let key = decodeURIComponent(pathname.replace(/^\/t\/?/, ""));
+  let key = decodeURIComponent(pathname).replace(/^\/t(?=\/|$)/, "").replace(/^\/+/, "");
+  const isRoot = key === "";
   if (!key || key.endsWith("/")) key += "index.html";
-  key = cleanPath(key);
-  const bin = isBin(key);
-  const data = await store().get(key, { type: bin ? "arrayBuffer" : "text" });
-  if (data === null) throw new HttpError(404, "No encontrado");
-  return new Response(data, {
-    headers: {
-      "content-type": TYPES[extOf(key)],
-      "access-control-allow-origin": "*",
-      "cache-control": bin ? "public, max-age=300" : "public, max-age=0, must-revalidate",
-      // Cachea en el CDN de Netlify para no invocar la función en cada visita
-      "netlify-cdn-cache-control": "public, s-maxage=60, stale-while-revalidate=300",
-    },
-  });
+  const hasExt = /\.[a-z0-9]+$/i.test(key);
+  const candidates = hasExt ? [key] : [`${key}.html`, `${key}/index.html`];
+  const s = store();
+
+  for (const c of candidates) {
+    let k;
+    try {
+      k = cleanPath(c);
+    } catch {
+      continue;
+    }
+    const bin = isBin(k);
+    const data = await s.get(k, { type: bin ? "arrayBuffer" : "text" });
+    if (data === null) continue;
+    return new Response(data, {
+      headers: {
+        "content-type": TYPES[extOf(k)],
+        "access-control-allow-origin": "*",
+        "cache-control": bin ? "public, max-age=300" : "public, max-age=0, must-revalidate",
+        // Cachea en el CDN de Netlify para no invocar la función en cada visita
+        "netlify-cdn-cache-control": "public, s-maxage=60, stale-while-revalidate=300",
+      },
+    });
+  }
+
+  if (isRoot) {
+    return page(
+      "Sitio en preparación",
+      `<h1>Todavía no hay contenido</h1><p>Entrá al <a href="/admin/">panel de administración</a>, subí tu <b>index.html</b> a la carpeta template y recargá esta página.</p>`
+    );
+  }
+  return page("No encontrado", `<h1>Página no encontrada</h1><p><a href="/">Volver al inicio</a></p>`, 404);
 }
 
 /* ───────── Handler ───────── */
 export default async (req, context) => {
   const url = new URL(req.url);
+  const isApi = url.pathname === "/api" || url.pathname.startsWith("/api/");
   try {
-    if (url.pathname === "/t" || url.pathname.startsWith("/t/")) {
+    if (url.pathname === "/admin") return Response.redirect(new URL("/admin/", url), 301);
+    if (!isApi) {
       if (req.method !== "GET" && req.method !== "HEAD") throw new HttpError(405, "Método no permitido");
       return await servePublic(url.pathname);
     }
@@ -290,10 +319,15 @@ export default async (req, context) => {
 
     throw new HttpError(404, "Ruta no encontrada");
   } catch (err) {
+    if (!isApi) {
+      console.error(err);
+      return page("Error", `<h1>${err instanceof HttpError ? err.message : "Error interno"}</h1>`, err.status || 500);
+    }
     if (err instanceof HttpError) return json({ error: err.message }, err.status);
     console.error(err);
     return json({ error: "Error interno" }, 500);
   }
 };
 
-export const config = { path: ["/api/*", "/t", "/t/*"] };
+// "/*" sirve el sitio público (index.html del template); preferStatic deja que /admin/ siga siendo estático.
+export const config = { path: ["/api/*", "/t", "/t/*", "/*"], preferStatic: true };
