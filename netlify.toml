@@ -1,0 +1,14 @@
+[build]
+  publish = "public"
+
+[functions]
+  node_bundler = "esbuild"
+  # Permite que la función lea la carpeta /template del repo (botón "Importar del repo")
+  included_files = ["template/**"]
+
+[[headers]]
+  for = "/admin/*"
+  [headers.values]
+    X-Robots-Tag = "noindex"
+    X-Frame-Options = "DENY"
+    Cache-Control = "no-store"

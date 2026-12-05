@@ -1,0 +1,773 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Panel de administración</title>
+<style>
+:root{
+  --bg:#eef1f4; --panel:#fff; --ink:#15202b; --muted:#5b6b7a; --line:#d8dee5;
+  --accent:#0f6f68; --accent-ink:#fff; --danger:#b3261e; --soft:#e4f2f0;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#10161c; --panel:#18212a; --ink:#e7edf2; --muted:#93a3b2; --line:#2a3743; --accent:#3fb8ac; --accent-ink:#06201d; --danger:#ff8a80; --soft:#16312f}
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink)}
+[hidden]{display:none!important}
+button,input,select,textarea{font:inherit;color:inherit}
+input,select,textarea{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 9px;width:100%;min-width:0}
+textarea{resize:vertical}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.btn{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 12px;cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
+.btn.primary:disabled{opacity:.45;cursor:default}
+.btn.small{padding:4px 9px;font-size:13px}
+.btn.danger{color:var(--danger)}
+.ico{background:none;border:0;cursor:pointer;color:var(--muted);padding:4px 7px;border-radius:5px}
+.ico:hover{background:var(--soft);color:var(--ink)}
+
+/* Login */
+#login{min-height:100%;display:grid;place-items:center;padding:20px}
+.login-box{width:100%;max-width:360px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:28px}
+.login-box h1{font-size:20px;margin:0 0 4px}
+.login-box p{margin:0 0 18px;color:var(--muted)}
+.login-box label{display:block;margin:12px 0 4px;font-weight:600;font-size:13px}
+.login-box .btn{width:100%;margin-top:18px;padding:10px}
+.err{color:var(--danger);margin-top:12px;min-height:1.2em}
+
+/* App */
+#app{display:grid;grid-template-columns:280px 1fr;height:100%}
+aside{background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+.side-head{padding:14px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:8px}
+.side-head strong{font-size:15px}
+#drop{margin:12px;padding:14px;border:2px dashed var(--line);border-radius:8px;text-align:center;color:var(--muted);font-size:13px}
+#drop.over{border-color:var(--accent);background:var(--soft);color:var(--ink)}
+#drop .links{margin-top:8px;display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
+#tree{flex:1;overflow:auto;padding:0 8px 12px}
+#tree .dir>summary{cursor:pointer;padding:5px 6px;font-weight:600;color:var(--muted)}
+#tree .dir{margin-left:8px;border-left:1px solid var(--line);padding-left:4px}
+#tree .file{display:block;width:100%;text-align:left;background:none;border:0;border-radius:5px;padding:6px 8px;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#tree .file:hover{background:var(--soft)}
+#tree .file.on{background:var(--accent);color:var(--accent-ink)}
+.side-foot{padding:10px 12px;border-top:1px solid var(--line);display:flex;gap:8px;flex-wrap:wrap}
+.empty{padding:12px;color:var(--muted);font-size:13px}
+
+main{display:flex;flex-direction:column;min-width:0;min-height:0}
+.bar{background:var(--panel);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.bar .name{font-weight:700;margin-right:auto;overflow:hidden;text-overflow:ellipsis}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#e0a100;margin-left:8px;vertical-align:middle}
+.tabs{display:flex;gap:2px;padding:8px 16px 0;background:var(--bg)}
+.tab{background:none;border:0;border-bottom:2px solid transparent;padding:8px 14px;cursor:pointer;color:var(--muted)}
+.tab.on{color:var(--ink);border-color:var(--accent);font-weight:600}
+#editor{flex:1;overflow:auto;padding:16px}
+.welcome{margin:12vh auto;max-width:440px;text-align:center;color:var(--muted)}
+.note{background:var(--soft);border-radius:6px;padding:9px 12px;margin-bottom:14px;font-size:13px}
+.warn{background:#fff3cd;color:#5c4400;border-radius:6px;padding:9px 12px;margin-bottom:14px}
+@media (prefers-color-scheme:dark){.warn{background:#3a2f0a;color:#ffe08a}}
+textarea.code{font-family:var(--mono);font-size:13px;min-height:70vh;tab-size:2;white-space:pre}
+iframe.preview{width:100%;height:76vh;border:1px solid var(--line);border-radius:8px;background:#fff}
+
+/* Grupos y filas */
+.group{background:var(--panel);border:1px solid var(--line);border-radius:8px;margin-bottom:14px}
+.group>h3{margin:0;padding:10px 14px;font-size:14px;border-bottom:1px solid var(--line);display:flex;gap:8px;align-items:baseline}
+.group>h3 small{color:var(--muted);font-weight:400}
+.field{padding:10px 14px;border-bottom:1px solid var(--line)}
+.field:last-child{border-bottom:0}
+.field label{display:block;font-size:12px;color:var(--muted);margin-bottom:4px}
+.search{margin-bottom:14px;max-width:420px}
+.row{display:grid;grid-template-columns:minmax(90px,200px) 1fr auto;gap:8px;align-items:start;padding:5px 0}
+.row .idx,.node-head .idx{color:var(--muted);padding-top:7px;font-size:13px}
+.node{margin:6px 0;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
+.node-head{display:grid;grid-template-columns:auto minmax(90px,200px) 1fr auto;gap:8px;align-items:center;padding:6px 8px}
+.node-body{padding:4px 10px 10px 18px;border-top:1px solid var(--line)}
+.tag{color:var(--muted);font-size:12px}
+.addbar{display:flex;gap:6px;margin-top:8px;max-width:520px}
+.addbar select{width:120px}
+.colorpair{display:flex;gap:6px;align-items:center}
+.colorpair input[type=color]{width:42px;padding:2px;height:34px;flex:none}
+.rule{background:var(--panel);border:1px solid var(--line);border-radius:8px;margin-bottom:10px}
+.rule>summary{cursor:pointer;padding:9px 14px;font-family:var(--mono);font-size:13px}
+.rule-body{padding:4px 14px 12px;border-top:1px solid var(--line)}
+.decl{display:grid;grid-template-columns:minmax(110px,200px) 1fr auto;gap:8px;padding:4px 0}
+.section-title{margin:20px 0 8px;font-size:13px;color:var(--muted);font-weight:600}
+.at{border-left:3px solid var(--accent);padding-left:12px;margin:14px 0}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:8px;font-size:14px;max-width:90vw;z-index:9}
+
+.imgfield{display:grid;grid-template-columns:64px 1fr;gap:10px;align-items:start}
+.imgfield .thumb{width:64px;height:64px;object-fit:cover;border-radius:6px;border:1px solid var(--line);background:var(--bg)}
+.imgfield .thumb.empty{visibility:hidden}
+.imgfield .acts{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
+.bigimg{max-width:100%;max-height:60vh;border:1px solid var(--line);border-radius:8px;background:var(--bg);display:block;margin-bottom:10px}
+.cat-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+.cat-bar input[type=search]{max-width:260px}
+.cat-bar select{max-width:200px;width:auto}
+.cat-bar .sp{margin-left:auto}
+.cat-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden;display:flex;flex-direction:column}
+.card.off{opacity:.6}
+.card-main{background:none;border:0;padding:0;text-align:left;cursor:pointer;flex:1}
+.card-main img,.card-main .noimg{width:100%;aspect-ratio:4/3;object-fit:cover;display:block;background:var(--bg)}
+.card-main .noimg{display:grid;place-items:center;color:var(--muted);font-size:13px}
+.card-t{font-weight:600;padding:8px 10px 0}
+.card-s{padding:2px 10px 8px;color:var(--muted);font-size:13px}
+.card-act{display:flex;justify-content:space-between;border-top:1px solid var(--line);padding:3px 4px}
+dialog.pdlg{width:min(680px,94vw);max-height:90vh;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);padding:0}
+dialog.pdlg::backdrop{background:rgba(0,0,0,.45)}
+.pdlg-head{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;background:var(--panel);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:1}
+.pdlg-body{padding:14px 16px 20px}
+@media (max-width:760px){
+  #app{grid-template-columns:1fr;grid-template-rows:auto 1fr}
+  aside{max-height:38vh;border-right:0;border-bottom:1px solid var(--line)}
+  .row,.decl{grid-template-columns:1fr auto}
+  .row>:first-child,.decl>:first-child{grid-column:1/-1}
+  .node-head{grid-template-columns:auto 1fr auto}
+}
+</style>
+</head>
+<body>
+
+<section id="login" hidden>
+  <div class="login-box">
+    <h1>Panel de administración</h1>
+    <p>Ingresá con tu usuario y contraseña.</p>
+    <form id="loginForm">
+      <label for="u">Usuario</label>
+      <input id="u" autocomplete="username" required>
+      <label for="p">Contraseña</label>
+      <input id="p" type="password" autocomplete="current-password" required>
+      <button class="btn primary" type="submit">Ingresar</button>
+      <div class="err" id="loginErr" role="alert"></div>
+    </form>
+  </div>
+</section>
+
+<div id="app" hidden>
+  <aside>
+    <div class="side-head"><strong>Template</strong><button class="btn small" id="newFile">Nuevo archivo</button></div>
+    <div id="drop">
+      Arrastrá acá archivos o carpetas<br>(html, css, js, json e imágenes)
+      <div class="links">
+        <button class="btn small" id="pickFiles">Elegir archivos</button>
+        <button class="btn small" id="pickDir">Elegir carpeta</button>
+      </div>
+    </div>
+    <input type="file" id="fileInput" multiple hidden>
+    <input type="file" id="dirInput" webkitdirectory multiple hidden>
+    <div id="tree"></div>
+    <div class="side-foot">
+      <button class="btn small" id="syncBtn" title="Copia a Blobs lo que hay en la carpeta /template del repositorio">Importar del repo</button>
+      <button class="btn small" id="logout">Salir</button>
+    </div>
+  </aside>
+
+  <main>
+    <div class="bar" id="bar" hidden>
+      <span class="name"><span id="curName"></span><span class="dot" id="dirty" hidden title="Cambios sin guardar"></span></span>
+      <a class="btn small" id="openPub" target="_blank" rel="noopener">Ver pública</a>
+      <button class="btn small" id="renameBtn">Renombrar</button>
+      <button class="btn small danger" id="delBtn">Eliminar</button>
+      <button class="btn primary" id="saveBtn" disabled>Guardar cambios</button>
+    </div>
+    <div class="tabs" id="tabs" hidden></div>
+    <div id="editor"><div class="welcome"><h2>Elegí un archivo</h2><p>Seleccioná uno de la izquierda o subí archivos a la carpeta template. El panel arma los campos de edición según el tipo de archivo.</p></div></div>
+  </main>
+</div>
+<div id="toast" hidden></div>
+
+<script>
+/* ───────── Utilidades ───────── */
+const $ = (s, el = document) => el.querySelector(s);
+const h = (tag, attrs = {}, ...kids) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === 'class') e.className = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (v === true) e.setAttribute(k, '');
+    else if (v !== false && v != null) e.setAttribute(k, v);
+  }
+  for (const c of kids.flat()) { if (c == null || c === false) continue; e.append(c.nodeType ? c : document.createTextNode(c)); }
+  return e;
+};
+const ext = p => (p.split('.').pop() || '').toLowerCase();
+const BIN = ['jpg','jpeg','png','gif','webp','avif'];
+const ALLOWED = ['html','htm','css','js','mjs','json','txt','svg','xml', ...BIN];
+let IMGV = Date.now();
+const curDir = () => S.cur && S.cur.includes('/') ? S.cur.slice(0, S.cur.lastIndexOf('/') + 1) : '';
+let toastT;
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 3200); }
+
+async function api(p, o = {}) {
+  const r = await fetch('/api/' + p, { credentials: 'same-origin', ...o, headers: { 'x-requested-with': 'admin', ...(o.headers || {}) } });
+  if (r.status === 401 && p !== 'login') { showLogin(); throw new Error('Sesión vencida'); }
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.statusText);
+  return r;
+}
+
+/* ───────── Estado ───────── */
+const S = { files: [], cur: null, text: '', orig: '', mode: 'visual', dirty: false };
+function setText(t) { S.text = t; S.dirty = t !== S.orig; $('#dirty').hidden = !S.dirty; $('#saveBtn').disabled = !S.dirty; }
+window.addEventListener('beforeunload', e => { if (S.dirty) { e.preventDefault(); e.returnValue = ''; } });
+document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); if (S.dirty) save(); } });
+
+/* ───────── Login ───────── */
+function showLogin() { $('#app').hidden = true; $('#login').hidden = false; }
+async function showApp() { $('#login').hidden = true; $('#app').hidden = false; await loadFiles(); }
+$('#loginForm').addEventListener('submit', async e => {
+  e.preventDefault(); $('#loginErr').textContent = '';
+  try {
+    await api('login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ user: $('#u').value, pass: $('#p').value }) });
+    $('#p').value = ''; showApp();
+  } catch (err) { $('#loginErr').textContent = err.message; }
+});
+$('#logout').addEventListener('click', async () => {
+  if (S.dirty && !confirm('Tenés cambios sin guardar. ¿Salir igual?')) return;
+  await api('logout', { method: 'POST' }).catch(() => {}); S.dirty = false; showLogin();
+});
+(async () => { try { await api('me'); showApp(); } catch { showLogin(); } })();
+
+/* ───────── Archivos ───────── */
+async function loadFiles() {
+  const { files } = await (await api('files')).json();
+  S.files = files; renderTree();
+}
+function renderTree() {
+  const root = { dirs: {}, files: [] };
+  for (const f of S.files) { let n = root; const parts = f.split('/'); parts.slice(0, -1).forEach(d => n = (n.dirs[d] ??= { dirs: {}, files: [] })); n.files.push(f); }
+  const build = n => {
+    const frag = document.createDocumentFragment();
+    for (const d of Object.keys(n.dirs).sort()) frag.append(h('details', { open: true, class: 'dir' }, h('summary', {}, d), build(n.dirs[d])));
+    for (const f of n.files.sort()) frag.append(h('button', { class: 'file' + (f === S.cur ? ' on' : ''), title: f, onclick: () => openFile(f) }, f.split('/').pop()));
+    return frag;
+  };
+  const tree = $('#tree');
+  tree.replaceChildren(S.files.length ? build(root) : h('div', { class: 'empty' }, 'La carpeta está vacía. Subí archivos o usá “Importar del repo”.'));
+}
+async function openFile(p) {
+  if (S.dirty && !confirm('Tenés cambios sin guardar. ¿Descartarlos?')) return;
+  try {
+    const isPic = BIN.includes(ext(p));
+    const text = isPic ? '' : await (await api('file?path=' + encodeURIComponent(p))).text();
+    S.cur = p; S.orig = text; S.text = text; S.dirty = false;
+    S.mode = isPic ? 'image' : isCatalog(text, p) ? 'catalog' : ['html','htm','css','js','mjs','json'].includes(ext(p)) ? 'visual' : 'code';
+    renderTree(); renderEditor();
+  } catch (e) { toast(e.message); }
+}
+async function save() {
+  try {
+    await api('file?path=' + encodeURIComponent(S.cur), { method: 'PUT', body: S.text });
+    S.orig = S.text; setText(S.text); toast('Cambios guardados');
+  } catch (e) { toast('No se pudo guardar: ' + e.message); }
+}
+$('#saveBtn').addEventListener('click', save);
+$('#delBtn').addEventListener('click', async () => {
+  if (!confirm(`¿Eliminar ${S.cur}? Esta acción no se puede deshacer.`)) return;
+  await api('file?path=' + encodeURIComponent(S.cur), { method: 'DELETE' });
+  S.cur = null; S.dirty = false; $('#bar').hidden = true; $('#tabs').hidden = true;
+  $('#editor').replaceChildren(h('div', { class: 'welcome' }, h('h2', {}, 'Archivo eliminado')));
+  loadFiles();
+});
+$('#renameBtn').addEventListener('click', async () => {
+  if (S.dirty) return toast('Guardá los cambios antes de renombrar');
+  const to = prompt('Nueva ruta del archivo:', S.cur); if (!to || to === S.cur) return;
+  try { await api('rename', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ from: S.cur, to }) }); await loadFiles(); openFile(to); }
+  catch (e) { toast(e.message); }
+});
+$('#newFile').addEventListener('click', async () => {
+  const p = prompt('Ruta del nuevo archivo (ej: pagina.html o data/menu.json):'); if (!p) return;
+  const e = ext(p); const initial = e === 'json' ? '{\n  \n}\n' : e === 'html' ? '<!doctype html>\n<html lang="es">\n<head>\n  <meta charset="utf-8">\n  <title>Nueva página</title>\n</head>\n<body>\n  <h1>Hola</h1>\n</body>\n</html>\n' : '';
+  try { await api('file?path=' + encodeURIComponent(p), { method: 'PUT', body: initial }); await loadFiles(); openFile(p); } catch (err) { toast(err.message); }
+});
+$('#syncBtn').addEventListener('click', async () => {
+  const overwrite = S.files.length ? confirm('¿Sobrescribir los archivos que ya existen en el panel?\n\nAceptar = sobrescribir · Cancelar = solo agregar los nuevos') : false;
+  try { const r = await (await api('sync', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ overwrite }) })).json(); toast(`Importados: ${r.created} · Omitidos: ${r.skipped}`); loadFiles(); }
+  catch (e) { toast(e.message); }
+});
+
+/* ───────── Subida (arrastrar / elegir) ───────── */
+async function uploadList(list) {
+  const ok = [], bad = [];
+  for (const it of list) { let p = it.path.replace(/^template\//, ''); (ALLOWED.includes(ext(p)) ? ok : bad).push({ path: p, file: it.file }); }
+  if (!ok.length) return toast('Ningún archivo compatible (html, css, js, json, imágenes…)');
+  const clash = ok.filter(o => S.files.includes(o.path));
+  if (clash.length && !confirm(`${clash.length} archivo(s) ya existen y se van a sobrescribir. ¿Continuar?`)) return;
+  let n = 0;
+  for (const o of ok) { try { await putFile(o.path, o.file); n++; } catch (e) { toast(`${o.path}: ${e.message}`); } }
+  toast(`Subidos ${n} archivo(s)` + (bad.length ? ` · ${bad.length} omitido(s) por tipo` : '')); loadFiles();
+}
+async function walkEntry(entry, prefix, out) {
+  if (entry.isFile) out.push({ path: prefix + entry.name, file: await new Promise(r => entry.file(r)) });
+  else if (entry.isDirectory) {
+    const rd = entry.createReader(); let batch;
+    do { batch = await new Promise(r => rd.readEntries(r)); for (const e of batch) await walkEntry(e, prefix + entry.name + '/', out); } while (batch.length);
+  }
+}
+const drop = $('#drop');
+['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', async e => {
+  const entries = [...e.dataTransfer.items].map(i => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean);
+  const out = []; for (const en of entries) await walkEntry(en, '', out); uploadList(out);
+});
+$('#pickFiles').addEventListener('click', () => $('#fileInput').click());
+$('#pickDir').addEventListener('click', () => $('#dirInput').click());
+$('#fileInput').addEventListener('change', e => { uploadList([...e.target.files].map(f => ({ path: f.name, file: f }))); e.target.value = ''; });
+$('#dirInput').addEventListener('change', e => { uploadList([...e.target.files].map(f => ({ path: f.webkitRelativePath || f.name, file: f }))); e.target.value = ''; });
+
+/* ───────── Editor: cabecera, pestañas ───────── */
+function renderEditor() {
+  $('#bar').hidden = false; $('#curName').textContent = S.cur; $('#openPub').href = '/t/' + S.cur;
+  setText(S.text);
+  const e = ext(S.cur), tabs = $('#tabs'), pic = BIN.includes(e);
+  $('#saveBtn').hidden = pic; tabs.hidden = pic;
+  const defs = [];
+  if (isCatalog(S.text, S.cur)) defs.push(['catalog', 'Catálogo']);
+  if (['html','htm','css','js','mjs','json'].includes(e)) defs.push(['visual', 'Editor visual']);
+  if (!pic) defs.push(['code', 'Código']);
+  if (['html','htm'].includes(e)) defs.push(['preview', 'Vista previa']);
+  if (!defs.some(d => d[0] === S.mode) && !pic) S.mode = defs[0][0];
+  tabs.replaceChildren(...defs.map(([k, t]) => h('button', { class: 'tab' + (S.mode === k ? ' on' : ''), onclick: () => { S.mode = k; renderEditor(); } }, t)));
+  const box = $('#editor'); box.replaceChildren(); CATS = null;
+  if (pic) imageViewer(box);
+  else if (S.mode === 'catalog') visualCatalog(box);
+  else if (S.mode === 'code') codeEditor(box);
+  else if (S.mode === 'preview') previewPane(box);
+  else ({ html: visualHTML, htm: visualHTML, css: visualCSS, js: visualJS, mjs: visualJS, json: visualJSON })[e](box);
+}
+function codeEditor(box) {
+  const ta = h('textarea', { class: 'code', spellcheck: 'false' }); ta.value = S.text;
+  ta.addEventListener('input', () => setText(ta.value));
+  ta.addEventListener('keydown', e => { if (e.key === 'Tab') { e.preventDefault(); const s = ta.selectionStart; ta.setRangeText('  ', s, ta.selectionEnd, 'end'); setText(ta.value); } });
+  box.append(ta);
+}
+function previewPane(box) {
+  const dir = S.cur.includes('/') ? S.cur.slice(0, S.cur.lastIndexOf('/') + 1) : '';
+  const base = `<base href="${location.origin}/t/${dir}">`;
+  const src = /<head[^>]*>/i.test(S.text) ? S.text.replace(/<head[^>]*>/i, m => m + base) : base + S.text;
+  box.append(h('div', { class: 'note' }, 'La vista previa usa los cambios actuales (aunque no estén guardados). Los archivos relacionados (CSS, JS, JSON) se cargan desde la versión guardada.'),
+    h('iframe', { class: 'preview', sandbox: 'allow-scripts', srcdoc: src }));
+}
+const errBox = m => h('div', { class: 'warn' }, m);
+const isColor = v => /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test((v || '').trim());
+const toHex6 = v => { v = v.trim(); return v.length === 4 ? '#' + [...v.slice(1)].map(c => c + c).join('') : v; };
+function textInput(value, oninput, long) {
+  const el = long ? h('textarea', { rows: Math.min(8, Math.max(2, String(value).split('\n').length + (String(value).length > 90 ? 1 : 0))) }) : h('input', { type: 'text' });
+  el.value = value; el.addEventListener('input', () => oninput(el.value)); return el;
+}
+
+
+/* ───────── Imágenes ───────── */
+const IMGKEY = /^(img|imagen|imagenes|image|images|foto|fotos|photo|photos|thumb|thumbnail|portada|logo|icono|icon|banner|avatar|src|picture)$/i;
+const IMGARR = new WeakSet();
+let CATS = null;
+const isImg = v => typeof v === 'string' && v.trim() !== '' && (/^data:image\//i.test(v) || /\.(jpe?g|png|gif|webp|avif|svg)(\?.*)?(#.*)?$/i.test(v.trim()));
+function previewSrc(v) {
+  v = (v || '').trim(); if (!v) return '';
+  if (/^(https?:|data:|blob:|\/\/)/i.test(v)) return v;
+  const abs = v.startsWith('/') ? v : '/t/' + curDir() + v.replace(/^\.\//, '');
+  return abs.startsWith('/t/') ? abs + (abs.includes('?') ? '&' : '?') + 'v=' + IMGV : abs;
+}
+async function compressImage(file) {
+  if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return file;
+  try {
+    const bmp = await createImageBitmap(file), k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+    if (k === 1 && file.size < 400000) return file;
+    const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    const blob = await new Promise(r => c.toBlob(r, file.type, 0.85));
+    return blob && blob.type === file.type && blob.size < file.size ? blob : file;
+  } catch { return file; }
+}
+async function putFile(path, file) {
+  const body = BIN.includes(ext(path)) ? await compressImage(file) : await file.text();
+  if ((body.size ?? body.length) > 4000000) throw new Error('El archivo supera los 4 MB');
+  await api('file?path=' + encodeURIComponent(path), { method: 'PUT', body });
+}
+async function uploadImage(file, dir) {
+  const e = ext(file.name);
+  if (![...BIN, 'svg'].includes(e)) throw new Error('Formato no soportado. Usá jpg, png, webp, gif, avif o svg');
+  const base = file.name.replace(/\.[^.]+$/, '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'imagen';
+  const path = `${dir}${base}-${Math.random().toString(36).slice(2, 6)}.${e}`;
+  await putFile(path, file); IMGV = Date.now(); return '/t/' + path;
+}
+function imageField(value, onChange) {
+  const thumb = h('img', { class: 'thumb empty', alt: '' });
+  const setThumb = v => { const src = previewSrc(v); if (!src) { thumb.classList.add('empty'); return; } thumb.classList.remove('empty'); thumb.src = src; thumb.title = ''; };
+  thumb.addEventListener('error', () => { thumb.classList.add('empty'); });
+  const url = textInput(value, v => { onChange(v); setThumb(v); }, false); url.placeholder = 'URL de la imagen o subí un archivo';
+  const file = h('input', { type: 'file', accept: 'image/*', hidden: true });
+  file.addEventListener('change', async () => {
+    const f = file.files[0]; file.value = ''; if (!f) return;
+    try { const path = await uploadImage(f, curDir() + 'img/'); url.value = path; onChange(path); setThumb(path); toast('Imagen subida'); loadFiles(); }
+    catch (e) { toast(e.message); }
+  });
+  setThumb(value);
+  return h('div', { class: 'imgfield' }, thumb, h('div', {}, url, h('div', { class: 'acts' },
+    h('button', { class: 'btn small', type: 'button', onclick: () => file.click() }, 'Subir desde mi PC'),
+    h('button', { class: 'btn small', type: 'button', onclick: () => { url.value = ''; onChange(''); setThumb(''); } }, 'Quitar'), file)));
+}
+function imageViewer(box) {
+  const fi = h('input', { type: 'file', accept: 'image/*', hidden: true });
+  fi.addEventListener('change', async () => {
+    const f = fi.files[0]; fi.value = ''; if (!f) return;
+    const same = a => a.replace('jpeg', 'jpg'); if (same(ext(f.name)) !== same(ext(S.cur))) return toast('Elegí una imagen del mismo formato (' + ext(S.cur) + ')');
+    try { await putFile(S.cur, f); IMGV = Date.now(); toast('Imagen reemplazada'); renderEditor(); } catch (e) { toast(e.message); }
+  });
+  box.append(h('div', { class: 'group' }, h('h3', {}, 'Imagen'), h('div', { class: 'field' },
+    h('img', { class: 'bigimg', src: previewSrc('/t/' + S.cur), alt: '' }),
+    h('p', { class: 'tag' }, 'Dirección pública: ' + location.origin + '/t/' + S.cur),
+    h('button', { class: 'btn', onclick: () => fi.click() }, 'Reemplazar imagen'), fi)));
+}
+
+/* ───────── Catálogo ───────── */
+function catalogList(d, path) {
+  const ok = a => Array.isArray(a) && a.every(x => x && typeof x === 'object' && !Array.isArray(x));
+  if (d && !Array.isArray(d)) { if (ok(d.productos)) return d.productos; if (ok(d.products)) return d.products; }
+  if (Array.isArray(d) && /(^|\/)(catalogo|catalog|productos|products)\.json$/i.test(path) && ok(d)) return d;
+  return null;
+}
+function isCatalog(text, path) { if (ext(path) !== 'json') return false; try { return !!catalogList(JSON.parse(text), path); } catch { return false; } }
+function visualCatalog(box) {
+  let root; try { root = JSON.parse(S.text); } catch (e) { return box.append(errBox('El JSON no es válido: ' + e.message)); }
+  const list = catalogList(root, S.cur); if (!list) return box.append(errBox('No se detectó un catálogo en este archivo.'));
+  CATS = Array.isArray(root.categorias) ? root.categorias.filter(c => typeof c === 'string') : null;
+  const commit = () => setText(JSON.stringify(root, null, 2) + '\n');
+  const NAME = /^(nombre|name|titulo|title)$/i, PRICE = /^(precio|price)$/i, CAT = /^(categoria|category)$/i, STOCK = /^stock$/i;
+  const pick = (o, re) => { for (const k of Object.keys(o)) if (re.test(k) && o[k] !== '' && o[k] != null) return o[k]; };
+  const nameKey = o => Object.keys(o).find(k => NAME.test(k));
+  const thumbOf = p => { for (const k of Object.keys(p)) { const v = p[k]; if (typeof v === 'string' && v && (isImg(v) || IMGKEY.test(k))) return v; if (Array.isArray(v) && IMGKEY.test(k) && typeof v[0] === 'string' && v[0]) return v[0]; } return ''; };
+  const money = v => typeof v === 'number' ? '$ ' + v.toLocaleString('es-AR') : String(v);
+  const blank = v => Array.isArray(v) ? [] : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, blank(x)])) : typeof v === 'number' ? 0 : typeof v === 'boolean' ? v : '';
+  const nextId = () => {
+    if (list.some(p => typeof p.id === 'number')) return Math.max(0, ...list.map(p => +p.id || 0)) + 1;
+    const ids = list.map(p => p.id).filter(x => typeof x === 'string'); const pre = (ids[0] || 'p-').replace(/\d+$/, '');
+    return pre + String(Math.max(0, ...ids.map(x => parseInt((x.match(/(\d+)$/) || [])[1] || 0, 10))) + 1).padStart(3, '0');
+  };
+  const search = h('input', { type: 'search', placeholder: 'Buscar producto…' });
+  const cats = [...new Set([...(CATS || []), ...list.map(p => pick(p, CAT)).filter(Boolean)])];
+  const catSel = h('select', {}, h('option', { value: '' }, 'Todas las categorías'), ...cats.map(c => h('option', { value: c }, c)));
+  const count = h('span', { class: 'tag' }), grid = h('div', { class: 'cat-grid' });
+  const add = () => {
+    const base = list.length ? blank(list[0]) : { id: '', nombre: '', descripcion: '', precio: 0, categoria: '', stock: 0, activo: true, imagen: '' };
+    if ('id' in base) base.id = nextId(); const nk = nameKey(base) || 'nombre'; base[nk] = 'Nuevo producto'; if ('activo' in base) base.activo = true;
+    list.push(base); commit(); draw(); openProduct(list.length - 1);
+  };
+  const move = (i, d) => { const j = i + d; if (j < 0 || j >= list.length) return; [list[i], list[j]] = [list[j], list[i]]; commit(); draw(); };
+  const dup = i => { const c = structuredClone(list[i]); if ('id' in c) c.id = nextId(); const nk = nameKey(c); if (nk) c[nk] += ' (copia)'; list.splice(i + 1, 0, c); commit(); draw(); };
+  const del = i => { if (!confirm(`¿Eliminar “${pick(list[i], NAME) ?? 'este producto'}”?`)) return; list.splice(i, 1); commit(); draw(); };
+  function openProduct(i) {
+    const dlg = h('dialog', { class: 'pdlg' });
+    const drawDlg = () => dlg.replaceChildren(
+      h('div', { class: 'pdlg-head' }, h('strong', {}, pick(list[i], NAME) ?? 'Producto'), h('button', { class: 'btn small', onclick: () => dlg.close() }, 'Listo')),
+      h('div', { class: 'pdlg-body' }, children(list[i], commit, drawDlg)));
+    dlg.addEventListener('close', () => { dlg.remove(); draw(); });
+    document.body.append(dlg); drawDlg(); dlg.showModal();
+  }
+  function draw() {
+    grid.replaceChildren(); const q = search.value.toLowerCase(), c = catSel.value; let shown = 0;
+    list.forEach((p, i) => {
+      if (q && !JSON.stringify(p).toLowerCase().includes(q)) return;
+      if (c && pick(p, CAT) !== c) return;
+      shown++; const t = thumbOf(p), price = pick(p, PRICE), stock = pick(p, STOCK);
+      grid.append(h('div', { class: 'card' + (p.activo === false ? ' off' : '') },
+        h('button', { class: 'card-main', onclick: () => openProduct(i) },
+          t ? h('img', { src: previewSrc(t), alt: '', loading: 'lazy' }) : h('div', { class: 'noimg' }, 'Sin foto'),
+          h('div', { class: 'card-t' }, pick(p, NAME) ?? 'Sin nombre'),
+          h('div', { class: 'card-s' }, [price != null ? money(price) : '', stock != null ? `stock ${stock}` : '', p.activo === false ? 'oculto' : ''].filter(Boolean).join('  ·  '))),
+        h('div', { class: 'card-act' },
+          h('span', {}, h('button', { class: 'ico', title: 'Mover antes', onclick: () => move(i, -1) }, '◂'), h('button', { class: 'ico', title: 'Mover después', onclick: () => move(i, 1) }, '▸')),
+          h('span', {}, h('button', { class: 'ico', title: 'Duplicar', onclick: () => dup(i) }, '⧉'), h('button', { class: 'ico', title: 'Eliminar', onclick: () => del(i) }, '✕')))));
+    });
+    if (!shown) grid.append(h('div', { class: 'empty' }, list.length ? 'Ningún producto coincide con la búsqueda.' : 'Todavía no hay productos. Usá “Agregar producto”.'));
+    count.textContent = `${shown} de ${list.length} producto(s)`;
+  }
+  search.addEventListener('input', draw); catSel.addEventListener('change', draw);
+  box.append(h('div', { class: 'cat-bar' }, search, catSel, count, h('button', { class: 'btn primary sp', onclick: add }, 'Agregar producto')), grid);
+  draw();
+}
+
+/* ───────── JSON ───────── */
+function visualJSON(box) {
+  let data;
+  try { data = JSON.parse(S.text); } catch (e) { return box.append(errBox('El JSON no es válido: ' + e.message + '. Corregilo en la pestaña “Código”.')); }
+  if (data === null || typeof data !== 'object') return box.append(errBox('La raíz del JSON no es un objeto ni una lista. Editalo en la pestaña “Código”.'));
+  CATS = Array.isArray(data.categorias) ? data.categorias.filter(c => typeof c === 'string') : null;
+  const commit = () => setText(JSON.stringify(data, null, 2) + '\n');
+  const rerender = () => box.replaceChildren(h('div', { class: 'node-body', style: 'border:0;padding:0' }, children(data, commit, rerender)));
+  rerender();
+}
+function children(v, commit, rerender) {
+  const wrap = h('div');
+  for (const k of Array.isArray(v) ? v.keys() : Object.keys(v)) wrap.append(jsonRow(v, k, commit, rerender));
+  wrap.append(addBar(v, commit, rerender)); return wrap;
+}
+function jsonRow(parent, key, commit, rerender) {
+  const v = parent[key], isArr = Array.isArray(parent);
+  const label = isArr ? h('span', { class: 'idx' }, '#' + (key + 1)) : keyInput(parent, key, commit, rerender);
+  const del = h('button', { class: 'ico', title: 'Eliminar', onclick: () => { isArr ? parent.splice(key, 1) : delete parent[key]; commit(); rerender(); } }, '✕');
+  if (v !== null && typeof v === 'object') {
+    if (Array.isArray(v) && typeof key === 'string' && IMGKEY.test(key)) IMGARR.add(v);
+    const body = h('div', { class: 'node-body' }, children(v, commit, rerender));
+    const tog = h('button', { class: 'ico', title: 'Plegar / desplegar', onclick: () => { body.hidden = !body.hidden; tog.textContent = body.hidden ? '▸' : '▾'; } }, '▾');
+    return h('div', { class: 'node' }, h('div', { class: 'node-head' }, tog, label, h('span', { class: 'tag' }, Array.isArray(v) ? `lista · ${v.length}` : `grupo · ${Object.keys(v).length}`), del), body);
+  }
+  return h('div', { class: 'row' }, label, primitive(parent, key, commit), del);
+}
+function keyInput(parent, key, commit, rerender) {
+  const i = h('input', { type: 'text', title: 'Nombre del campo' }); i.value = key;
+  i.addEventListener('change', () => {
+    const nk = i.value.trim(); if (!nk || nk === key) { i.value = key; return; }
+    if (nk in parent) { alert('Ya existe un campo con ese nombre'); i.value = key; return; }
+    const entries = Object.entries(parent).map(([k, v]) => [k === key ? nk : k, v]);
+    for (const k of Object.keys(parent)) delete parent[k]; entries.forEach(([k, v]) => parent[k] = v); commit(); rerender();
+  });
+  return i;
+}
+function primitive(parent, key, commit) {
+  const v = parent[key];
+  if (typeof v === 'string' || v === null) {
+    const hinted = (typeof key === 'string' && IMGKEY.test(key)) || (Array.isArray(parent) && IMGARR.has(parent));
+    if (isImg(v) || (hinted && (v === '' || typeof v === 'string'))) return imageField(v ?? '', nv => { parent[key] = nv; commit(); });
+    if (typeof key === 'string' && /^(categoria|category)$/i.test(key) && CATS && typeof v === 'string') {
+      const opts = CATS.includes(v) || v === '' ? CATS : [...CATS, v];
+      const sel = h('select', {}, h('option', { value: '' }, '(sin categoría)'), ...opts.map(c => h('option', { value: c }, c))); sel.value = v;
+      sel.addEventListener('change', () => { parent[key] = sel.value; commit(); }); return sel;
+    }
+  }
+  if (typeof v === 'boolean') { const c = h('input', { type: 'checkbox', style: 'width:auto;margin-top:9px' }); c.checked = v; c.addEventListener('change', () => { parent[key] = c.checked; commit(); }); return c; }
+  if (typeof v === 'number') { const n = h('input', { type: 'number', step: 'any' }); n.value = v; n.addEventListener('input', () => { parent[key] = n.value === '' ? 0 : Number(n.value); commit(); }); return n; }
+  const long = typeof v === 'string' && (v.length > 80 || v.includes('\n'));
+  const t = textInput(v ?? '', val => { parent[key] = val; commit(); }, long); if (v === null) t.placeholder = 'null';
+  if (typeof v === 'string' && isColor(v)) {
+    const cp = h('input', { type: 'color' }); cp.value = toHex6(v);
+    cp.addEventListener('input', () => { parent[key] = cp.value; t.value = cp.value; commit(); });
+    return h('div', { class: 'colorpair' }, cp, t);
+  }
+  return t;
+}
+function addBar(v, commit, rerender) {
+  const isArr = Array.isArray(v);
+  const name = isArr ? null : h('input', { type: 'text', placeholder: 'nombre del campo' });
+  const sel = h('select', {}, ...[['string', 'Texto'], ['number', 'Número'], ['boolean', 'Sí / No'], ['object', 'Grupo'], ['array', 'Lista']].map(([k, t]) => h('option', { value: k }, t)));
+  const btn = h('button', { class: 'btn small', onclick: () => {
+    const val = { string: '', number: 0, boolean: false, object: {}, array: [] }[sel.value];
+    if (isArr) v.push(val); else { const k = name.value.trim(); if (!k) return name.focus(); if (k in v) return alert('Ya existe ese campo'); v[k] = val; }
+    commit(); rerender();
+  } }, 'Agregar');
+  return h('div', { class: 'addbar' }, name, sel, btn);
+}
+
+/* ───────── HTML ───────── */
+function visualHTML(box) {
+  const isDoc = /<html[\s>]/i.test(S.text) || /<!doctype/i.test(S.text);
+  const doc = new DOMParser().parseFromString(S.text, 'text/html');
+  const out = () => isDoc ? (doc.doctype ? '<!DOCTYPE html>\n' : '') + doc.documentElement.outerHTML : doc.head.innerHTML + doc.body.innerHTML;
+  const ATTRS = ['alt', 'title', 'placeholder', 'href', 'src', 'content', 'aria-label', 'value', 'action'];
+  const SKIP = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE']);
+  const NAMES = { H1: 'Título 1', H2: 'Título 2', H3: 'Título 3', H4: 'Título 4', H5: 'Título 5', H6: 'Título 6', P: 'Párrafo', A: 'Enlace', BUTTON: 'Botón', LI: 'Ítem', LABEL: 'Etiqueta', TITLE: 'Título de la pestaña', IMG: 'Imagen', TD: 'Celda', TH: 'Encabezado de columna', META: 'Metadato', LINK: 'Recurso vinculado', INPUT: 'Campo', OPTION: 'Opción', SPAN: 'Texto', STRONG: 'Texto en negrita', EM: 'Texto en cursiva', BLOCKQUOTE: 'Cita', FIGCAPTION: 'Pie de imagen' };
+  const GROUP = 'header,nav,main,section,article,aside,footer,form,dialog';
+  const GNAMES = { HEADER: 'Encabezado', NAV: 'Navegación', MAIN: 'Contenido principal', SECTION: 'Sección', ARTICLE: 'Artículo', ASIDE: 'Barra lateral', FOOTER: 'Pie de página', FORM: 'Formulario', DIALOG: 'Diálogo', BODY: 'Resto de la página' };
+  const fields = [];
+  (function walk(node) {
+    for (const c of node.childNodes) {
+      if (c.nodeType === 3) { if (c.nodeValue.trim()) fields.push({ kind: 'text', node: c, el: node }); }
+      else if (c.nodeType === 1) {
+        for (const a of ATTRS) {
+          if (!c.hasAttribute(a)) continue;
+          if (a === 'content' && c.tagName !== 'META') continue;
+          if (a === 'value' && !['INPUT', 'OPTION', 'BUTTON'].includes(c.tagName)) continue;
+          fields.push({ kind: 'attr', attr: a, el: c });
+        }
+        if (!SKIP.has(c.tagName)) walk(c);
+      }
+    }
+  })(doc.documentElement);
+  const groups = new Map();
+  for (const f of fields) {
+    const inHead = doc.head.contains(f.el);
+    const g = inHead ? doc.head : (f.el.closest(GROUP) || doc.body);
+    if (!groups.has(g)) groups.set(g, []);
+    groups.get(g).push(f);
+  }
+  const gtitle = g => {
+    if (g === doc.head) return 'Cabecera (título y metadatos)';
+    const cls = (g.getAttribute('class') || '').split(/\s+/)[0];
+    return (GNAMES[g.tagName] || g.tagName.toLowerCase()) + (g.id ? ' #' + g.id : cls ? ' .' + cls : '');
+  };
+  const inlineCode = doc.querySelectorAll('script:not([src]), style').length;
+  box.append(
+    h('div', { class: 'note' }, 'Se editan los textos, enlaces, imágenes y metadatos de la página. La estructura se mantiene. ' + (inlineCode ? `Hay ${inlineCode} bloque(s) de <script>/<style> incrustado(s): editalos en “Código”.` : '')),
+    (() => { const s = h('input', { class: 'search', type: 'search', placeholder: 'Buscar en esta página…' });
+      s.addEventListener('input', () => { const q = s.value.toLowerCase(); box.querySelectorAll('.field').forEach(f => f.hidden = q && !(f.dataset.q + ' ' + f.querySelector('input,textarea').value).toLowerCase().includes(q)); box.querySelectorAll('.group').forEach(g => g.hidden = ![...g.querySelectorAll('.field')].some(f => !f.hidden)); });
+      return s; })()
+  );
+  if (!fields.length) box.append(h('div', { class: 'empty' }, 'No se encontraron textos editables en este archivo.'));
+  for (const [g, list] of groups) {
+    const grp = h('div', { class: 'group' }, h('h3', {}, gtitle(g), h('small', {}, list.length + ' campo(s)')));
+    for (const f of list) {
+      const tag = f.el.tagName;
+      let label, val, onin, long = false;
+      if (f.kind === 'text') {
+        const m = f.node.nodeValue.match(/^(\s*)([\s\S]*?)(\s*)$/); const lead = m[1], trail = m[3];
+        label = NAMES[tag] || `<${tag.toLowerCase()}>`; val = m[2]; long = val.length > 80 || val.includes('\n');
+        onin = v => { f.node.nodeValue = lead + v + trail; setText(out()); };
+      } else {
+        label = `${NAMES[tag] || '<' + tag.toLowerCase() + '>'} (${f.attr})`; val = f.el.getAttribute(f.attr);
+        onin = v => { f.el.setAttribute(f.attr, v); setText(out()); };
+      }
+      const picture = f.kind === 'attr' && ((f.attr === 'src' && ['IMG', 'SOURCE'].includes(tag)) || isImg(val));
+      const fe = h('div', { class: 'field', 'data-q': label }, h('label', {}, label), picture ? imageField(val, onin) : textInput(val, onin, long));
+      grp.append(fe);
+    }
+    box.append(grp);
+  }
+}
+
+/* ───────── CSS ───────── */
+function parseCSS(src) {
+  const items = []; let i = 0; const n = src.length;
+  const skipStr = (q) => { i++; while (i < n && src[i] !== q) { if (src[i] === '\\') i++; i++; } i++; };
+  while (i < n) {
+    while (i < n && /\s/.test(src[i])) i++;
+    if (i >= n) break;
+    if (src.startsWith('/*', i)) { const e = src.indexOf('*/', i + 2); const end = e < 0 ? n : e + 2; items.push({ type: 'raw', text: src.slice(i, end) }); i = end; continue; }
+    const start = i; let paren = 0;
+    while (i < n) {
+      const c = src[i];
+      if (c === '"' || c === "'") { skipStr(c); continue; }
+      if (src.startsWith('/*', i)) { const e = src.indexOf('*/', i + 2); i = e < 0 ? n : e + 2; continue; }
+      if (c === '(') paren++; else if (c === ')') paren--;
+      if (paren <= 0 && (c === '{' || c === ';' || c === '}')) break;
+      i++;
+    }
+    const prelude = src.slice(start, i).trim();
+    if (i >= n || src[i] === '}') { if (prelude) items.push({ type: 'raw', text: prelude }); i++; continue; }
+    if (src[i] === ';') { items.push({ type: 'raw', text: prelude + ';' }); i++; continue; }
+    // bloque { ... }
+    const bs = ++i; let depth = 1;
+    while (i < n && depth) {
+      const c = src[i];
+      if (c === '"' || c === "'") { skipStr(c); continue; }
+      if (src.startsWith('/*', i)) { const e = src.indexOf('*/', i + 2); i = e < 0 ? n : e + 2; continue; }
+      if (c === '{') depth++; else if (c === '}') depth--;
+      i++;
+    }
+    const body = src.slice(bs, i - 1);
+    if (/^@(media|supports|container|layer|keyframes|-webkit-keyframes|document)\b/i.test(prelude)) items.push({ type: 'at', head: prelude, children: parseCSS(body) });
+    else if (body.includes('{')) items.push({ type: 'raw', text: prelude + ' {' + body + '}' });
+    else items.push({ type: 'rule', sel: prelude, decls: parseDecls(body) });
+  }
+  return items;
+}
+function parseDecls(body) {
+  body = body.replace(/\/\*[\s\S]*?\*\//g, '');
+  const parts = []; let cur = '', paren = 0, q = null;
+  for (let k = 0; k < body.length; k++) {
+    const c = body[k];
+    if (q) { cur += c; if (c === '\\') cur += body[++k] ?? ''; else if (c === q) q = null; continue; }
+    if (c === '"' || c === "'") { q = c; cur += c; continue; }
+    if (c === '(') paren++; if (c === ')') paren--;
+    if (c === ';' && paren <= 0) { parts.push(cur); cur = ''; } else cur += c;
+  }
+  if (cur.trim()) parts.push(cur);
+  return parts.map(p => { const ix = p.indexOf(':'); return ix < 0 ? null : { prop: p.slice(0, ix).trim(), val: p.slice(ix + 1).trim() }; }).filter(Boolean);
+}
+function stringifyCSS(items, ind = '') {
+  return items.map(it => {
+    if (it.type === 'raw') return ind + it.text;
+    if (it.type === 'at') return `${ind}${it.head} {\n${stringifyCSS(it.children, ind + '  ')}\n${ind}}`;
+    return `${ind}${it.sel} {\n${it.decls.map(d => `${ind}  ${d.prop}: ${d.val};`).join('\n')}\n${ind}}`;
+  }).join('\n\n');
+}
+function visualCSS(box) {
+  const tree = parseCSS(S.text);
+  const commit = () => setText(stringifyCSS(tree) + '\n');
+  const rerender = () => { box.replaceChildren(); build(); };
+  function declRow(rule, d, rr) {
+    const val = textInput(d.val, v => { d.val = v; commit(); }, false);
+    const valCell = isColor(d.val) ? (() => { const cp = h('input', { type: 'color' }); cp.value = toHex6(d.val); cp.addEventListener('input', () => { d.val = cp.value; val.value = cp.value; commit(); }); return h('div', { class: 'colorpair' }, cp, val); })() : val;
+    const um = d.val.match(/url\(\s*(['"]?)([^'")]+)\1\s*\)/i);
+    let curUrl = um && isImg(um[2]) ? um[2] : null;
+    const cell = curUrl ? h('div', {}, valCell, imageField(curUrl, nv => { d.val = d.val.split(curUrl).join(nv); curUrl = nv || curUrl; val.value = d.val; commit(); })) : valCell;
+    return h('div', { class: 'decl' },
+      textInput(d.prop, v => { d.prop = v; commit(); }, false), cell,
+      h('button', { class: 'ico', title: 'Quitar propiedad', onclick: () => { rule.decls.splice(rule.decls.indexOf(d), 1); commit(); rr(); } }, '✕'));
+  }
+  function ruleEl(rule, list) {
+    const body = h('div', { class: 'rule-body' });
+    const draw = () => {
+      body.replaceChildren(h('div', { class: 'field', style: 'padding:8px 0' }, h('label', {}, 'Selector'), textInput(rule.sel, v => { rule.sel = v; sum.textContent = v; commit(); }, false)),
+        ...rule.decls.map(d => declRow(rule, d, draw)),
+        h('div', { style: 'display:flex;gap:6px;margin-top:8px' },
+          h('button', { class: 'btn small', onclick: () => { rule.decls.push({ prop: '', val: '' }); draw(); } }, 'Agregar propiedad'),
+          h('button', { class: 'btn small danger', onclick: () => { if (confirm('¿Eliminar esta regla?')) { list.splice(list.indexOf(rule), 1); commit(); rerender(); } } }, 'Eliminar regla')));
+    };
+    const sum = h('summary', {}, rule.sel); draw();
+    return h('details', { class: 'rule' }, sum, body);
+  }
+  function build() {
+    const vars = [];
+    (function collect(list) { for (const it of list) { if (it.type === 'rule') it.decls.filter(d => d.prop.startsWith('--')).forEach(d => vars.push({ rule: it, d })); else if (it.type === 'at') collect(it.children); } })(tree);
+    box.append(h('div', { class: 'note' }, 'Los cambios se aplican sobre las reglas del archivo. Al editar, el CSS se reformatea (se mantienen las reglas, pero los comentarios dentro de las reglas se pierden).'));
+    if (vars.length) {
+      const g = h('div', { class: 'group' }, h('h3', {}, 'Variables y colores', h('small', {}, vars.length + ' variable(s)')));
+      for (const { rule, d } of vars) g.append(h('div', { class: 'field' }, h('label', {}, `${d.prop}  (${rule.sel})`), (() => {
+        const t = textInput(d.val, v => { d.val = v; commit(); }, false);
+        if (!isColor(d.val)) return t;
+        const cp = h('input', { type: 'color' }); cp.value = toHex6(d.val); cp.addEventListener('input', () => { d.val = cp.value; t.value = cp.value; commit(); });
+        return h('div', { class: 'colorpair' }, cp, t);
+      })()));
+      box.append(g);
+    }
+    box.append(h('div', { class: 'section-title' }, 'Reglas'));
+    const renderList = (list, host) => {
+      for (const it of list) {
+        if (it.type === 'rule') host.append(ruleEl(it, list));
+        else if (it.type === 'at') { const w = h('div', { class: 'at' }, h('div', { class: 'section-title', style: 'margin-top:0' }, it.head)); renderList(it.children, w); host.append(w); }
+      }
+    };
+    renderList(tree, box);
+    box.append(h('button', { class: 'btn small', onclick: () => { const s = prompt('Selector de la nueva regla (ej: .boton):'); if (!s) return; tree.push({ type: 'rule', sel: s, decls: [{ prop: 'color', val: '#000000' }] }); commit(); rerender(); } }, 'Nueva regla'));
+  }
+  build();
+}
+
+/* ───────── JavaScript ───────── */
+function visualJS(box) {
+  const src = S.text, found = [];
+  const STR = `"(?:[^"\\\\\\n]|\\\\.)*"|'(?:[^'\\\\\\n]|\\\\.)*'|\`[^\`$\\\\]*\``;
+  const VAL = `(${STR}|-?\\d+(?:\\.\\d+)?|true|false)`;
+  const reDecl = new RegExp(`\\b(const|let|var)\\s+([A-Za-z_$][\\w$]*)\\s*=\\s*${VAL}(?=\\s*[;,\\n])`, 'g');
+  const reProp = new RegExp(`(["']?)([A-Za-z_$][\\w$-]*)\\1\\s*:\\s*(${STR})`, 'g');
+  const add = (m, nameIdx, valIdx, kind) => { const lit = m[valIdx]; const start = m.index + m[0].lastIndexOf(lit); if (!found.some(f => f.start === start)) found.push({ kind, name: m[nameIdx], start, end: start + lit.length }); };
+  let m;
+  while ((m = reDecl.exec(src))) add(m, 2, 3, 'var');
+  while ((m = reProp.exec(src))) add(m, 2, 3, 'prop');
+  found.sort((a, b) => a.start - b.start);
+  const typeOf = lit => /^["'`]/.test(lit) ? 'string' : /^(true|false)$/.test(lit) ? 'boolean' : 'number';
+  const unq = lit => lit.slice(1, -1).replace(/\\(["'`\\])/g, '$1').replace(/\\n/g, '\n');
+  const quo = (v, q) => q + v.replace(/\\/g, '\\\\').replace(new RegExp(q, 'g'), '\\' + q).replace(/\n/g, q === '`' ? '\n' : '\\n') + q;
+  box.append(h('div', { class: 'note' }, 'Se detectan variables simples (const, let, var con texto, número o sí/no) y textos dentro de objetos de configuración. La lógica del programa se edita en “Código”.'));
+  if (!found.length) return box.append(h('div', { class: 'empty' }, 'No se detectaron valores simples editables. Usá la pestaña “Código”.'));
+  const g = h('div', { class: 'group' }, h('h3', {}, 'Valores detectados', h('small', {}, found.length + ' campo(s)')));
+  const apply = (f, i, newLit) => {
+    const delta = newLit.length - (f.end - f.start);
+    setText(S.text.slice(0, f.start) + newLit + S.text.slice(f.end)); f.end += delta;
+    for (let j = i + 1; j < found.length; j++) { found[j].start += delta; found[j].end += delta; }
+  };
+  found.forEach((f, i) => {
+    const lit = S.text.slice(f.start, f.end), t = typeOf(lit); let control;
+    if (t === 'boolean') { control = h('input', { type: 'checkbox', style: 'width:auto' }); control.checked = lit === 'true'; control.addEventListener('change', () => apply(f, i, String(control.checked))); }
+    else if (t === 'number') { control = h('input', { type: 'number', step: 'any' }); control.value = lit; control.addEventListener('input', () => { if (control.value !== '') apply(f, i, String(Number(control.value))); }); }
+    else { const q = lit[0], v = unq(lit); control = isImg(v) ? imageField(v, val => apply(f, i, quo(val, q))) : textInput(v, val => apply(f, i, quo(val, q)), v.length > 80 || v.includes('\n')); }
+    g.append(h('div', { class: 'field' }, h('label', {}, (f.kind === 'var' ? 'Variable ' : 'Propiedad ') + f.name), control));
+  });
+  box.append(g);
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,38 @@
+{
+  "categorias": ["Remeras", "Pantalones", "Calzado"],
+  "productos": [
+    {
+      "id": "p-001",
+      "nombre": "Remera básica",
+      "descripcion": "Algodón peinado, corte regular.",
+      "precio": 12500,
+      "categoria": "Remeras",
+      "stock": 25,
+      "activo": true,
+      "imagen": "/t/catalogo/img/remera.svg",
+      "imagenes": []
+    },
+    {
+      "id": "p-002",
+      "nombre": "Jean clásico",
+      "descripcion": "Denim azul, tiro medio.",
+      "precio": 39900,
+      "categoria": "Pantalones",
+      "stock": 12,
+      "activo": true,
+      "imagen": "/t/catalogo/img/jean.svg",
+      "imagenes": []
+    },
+    {
+      "id": "p-003",
+      "nombre": "Zapatilla urbana",
+      "descripcion": "Suela de goma, uso diario.",
+      "precio": 58000,
+      "categoria": "Calzado",
+      "stock": 0,
+      "activo": false,
+      "imagen": "/t/catalogo/img/zapatilla.svg",
+      "imagenes": []
+    }
+  ]
+}

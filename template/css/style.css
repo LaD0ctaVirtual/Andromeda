@@ -1,0 +1,12 @@
+:root {
+  --color-principal: #0f766e;
+  --color-fondo: #f4f6f8;
+  --fuente: system-ui, sans-serif;
+}
+body { font-family: var(--fuente); background: var(--color-fondo); margin: 0; }
+.top { background: var(--color-principal); color: #fff; padding: 24px; }
+.top a { color: #fff; margin-right: 12px; }
+main { max-width: 720px; margin: 0 auto; padding: 24px; }
+@media (max-width: 600px) {
+  main { padding: 12px; }
+}

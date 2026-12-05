@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tienda de ejemplo</title>
+  <style>
+    body{font-family:system-ui,sans-serif;margin:0;background:#f4f6f8;color:#15202b}
+    h1{padding:20px 24px;margin:0;background:#0f766e;color:#fff}
+    #lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:16px;padding:24px}
+    .p{background:#fff;border-radius:8px;overflow:hidden;box-shadow:0 1px 3px #0002}
+    .p img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block}
+    .p div{padding:10px 12px}.p small{color:#5b6b7a}
+  </style>
+</head>
+<body>
+  <h1>Nuestros productos</h1>
+  <div id="lista"></div>
+  <script>
+    // Lee el catálogo que editás desde el panel (se actualiza solo)
+    fetch('/t/catalogo/catalogo.json').then(r => r.json()).then(c => {
+      const $ = document.getElementById('lista');
+      c.productos.filter(p => p.activo !== false).forEach(p => {
+        const d = document.createElement('div'); d.className = 'p';
+        d.innerHTML = `<img src="${p.imagen}" alt=""><div><strong></strong><br><small></small><p></p></div>`;
+        d.querySelector('strong').textContent = p.nombre;
+        d.querySelector('small').textContent = p.categoria;
+        d.querySelector('p').textContent = '$ ' + Number(p.precio).toLocaleString('es-AR');
+        $.append(d);
+      });
+    });
+  </script>
+</body>
+</html>

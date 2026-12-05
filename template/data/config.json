@@ -1,0 +1,7 @@
+{
+  "sitio": "Mi sitio de ejemplo",
+  "contacto": { "email": "hola@ejemplo.com", "telefono": "+54 11 5555-5555" },
+  "redes": ["instagram", "facebook"],
+  "mostrarBanner": true,
+  "precioBase": 1500
+}
